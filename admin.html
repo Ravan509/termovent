@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Termovent Admin Panel</title>
+  <style>
+    :root {
+      --bg: #f4f8ff;
+      --text: #0f1c33;
+      --primary: #1666d8;
+      --primary-dark: #0f4da8;
+      --card: #ffffff;
+      --muted: #5f6f89;
+      --line: #d8e3f5;
+      --danger: #d92d20;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      color: var(--primary-dark);
+      font-size: 1.4rem;
+    }
+
+    .topbar a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(180px, 1fr));
+      gap: 0.8rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    input, textarea {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.65rem 0.7rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .actions {
+      margin-top: 0.8rem;
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    button.secondary {
+      background: #fff;
+      color: var(--primary-dark);
+      border: 1px solid var(--line);
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 0.7rem 0.4rem;
+      vertical-align: top;
+      font-size: 0.92rem;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .muted {
+      color: var(--muted);
+      margin: 0.4rem 0 0;
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 700px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <h1>Termovent Admin Panel</h1>
+      <a href="/index.html">Sayta qayıt</a>
+    </div>
+
+    <section class="panel">
+      <form id="product-form">
+        <div class="grid">
+          <div class="field">
+            <label for="name">Məhsul adı</label>
+            <input id="name" name="name" required />
+          </div>
+          <div class="field">
+            <label for="price">Qiymət (AZN)</label>
+            <input id="price" name="price" type="number" min="0" step="0.01" required />
+          </div>
+          <div class="field full">
+            <label for="description">Açıqlama</label>
+            <textarea id="description" name="description" required></textarea>
+          </div>
+          <div class="field">
+            <label for="image">Şəkil URL</label>
+            <input id="image" name="image" type="url" required />
+          </div>
+          <div class="field">
+            <label for="alt">Şəkil ALT mətni</label>
+            <input id="alt" name="alt" required />
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit">Yadda Saxla</button>
+          <button type="button" class="secondary" id="clear-edit">Yeni Məhsul</button>
+          <button type="button" class="secondary" id="reset-data">Default Siyahını Geri Yüklə</button>
+        </div>
+      </form>
+      <p class="muted">Dəyişikliklər brauzerdə yadda saxlanılır və `index.html` səhifəsində avtomatik görünür.</p>
+    </section>
+
+    <section class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Məhsul</th>
+            <th>Qiymət</th>
+            <th>Açıqlama</th>
+            <th>Əməliyyat</th>
+          </tr>
+        </thead>
+        <tbody id="products-table-body"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script src="/products-data.js"></script>
+  <script>
+    const form = document.getElementById("product-form");
+    const tableBody = document.getElementById("products-table-body");
+    const clearEditBtn = document.getElementById("clear-edit");
+    const resetDataBtn = document.getElementById("reset-data");
+
+    let editingId = null;
+
+    function getFormData() {
+      return {
+        name: form.name.value.trim(),
+        price: Number(form.price.value),
+        description: form.description.value.trim(),
+        image: form.image.value.trim(),
+        alt: form.alt.value.trim()
+      };
+    }
+
+    function clearForm() {
+      form.reset();
+      editingId = null;
+    }
+
+    function startEdit(product) {
+      editingId = product.id;
+      form.name.value = product.name;
+      form.price.value = product.price;
+      form.description.value = product.description;
+      form.image.value = product.image;
+      form.alt.value = product.alt;
+      form.name.focus();
+    }
+
+    function deleteProduct(id) {
+      const products = window.productStore.getProducts().filter(function (item) {
+        return item.id !== id;
+      });
+      window.productStore.saveProducts(products);
+      renderTable();
+    }
+
+    function renderTable() {
+      const products = window.productStore.getProducts();
+      tableBody.innerHTML = "";
+
+      if (!products.length) {
+        tableBody.innerHTML = '<tr><td colspan="4">Məhsul yoxdur.</td></tr>';
+        return;
+      }
+
+      products.forEach(function (product) {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${product.name}</td>
+          <td>${Number(product.price).toFixed(2)} AZN</td>
+          <td>${product.description}</td>
+          <td>
+            <button type="button" class="secondary" data-action="edit" data-id="${product.id}">Edit</button>
+            <button type="button" class="danger" data-action="delete" data-id="${product.id}">Sil</button>
+          </td>
+        `;
+        tableBody.appendChild(row);
+      });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      const data = getFormData();
+
+      if (!data.name || !data.description || !data.image || !data.alt || Number.isNaN(data.price)) {
+        alert("Zəhmət olmasa bütün sahələri düzgün doldurun.");
+        return;
+      }
+
+      const products = window.productStore.getProducts();
+      if (editingId) {
+        const updatedProducts = products.map(function (item) {
+          if (item.id === editingId) {
+            return Object.assign({ id: item.id }, data);
+          }
+          return item;
+        });
+        window.productStore.saveProducts(updatedProducts);
+      } else {
+        const id = "p_" + Date.now();
+        products.push(Object.assign({ id: id }, data));
+        window.productStore.saveProducts(products);
+      }
+
+      clearForm();
+      renderTable();
+    });
+
+    tableBody.addEventListener("click", function (event) {
+      const button = event.target.closest("button");
+      if (!button) {
+        return;
+      }
+
+      const id = button.dataset.id;
+      const action = button.dataset.action;
+      const products = window.productStore.getProducts();
+      const selected = products.find(function (item) {
+        return item.id === id;
+      });
+
+      if (action === "edit" && selected) {
+        startEdit(selected);
+      }
+
+      if (action === "delete" && selected) {
+        const confirmed = window.confirm("Bu məhsulu silmək istədiyinizə əminsiniz?");
+        if (confirmed) {
+          deleteProduct(id);
+        }
+      }
+    });
+
+    clearEditBtn.addEventListener("click", clearForm);
+
+    resetDataBtn.addEventListener("click", function () {
+      const confirmed = window.confirm("Default məhsul siyahısını geri yükləmək istəyirsiniz?");
+      if (!confirmed) {
+        return;
+      }
+      window.productStore.resetProducts();
+      clearForm();
+      renderTable();
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>
